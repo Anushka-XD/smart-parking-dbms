@@ -24,12 +24,12 @@ def init_db(total_slots: int = TOTAL_SLOTS) -> None:
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         plate TEXT NOT NULL UNIQUE,
         customer_id INTEGER,
-        FOREIGN KEY (customer_id) REFERENCES Customers(id)
+        FOREIGN KEY (customer_id) REFERENCES Customers(id) ON DELETE SET NULL
     );
 
     CREATE TABLE IF NOT EXISTS ParkingSlots (
         id INTEGER PRIMARY KEY,
-        is_occupied INTEGER NOT NULL DEFAULT 0
+        is_occupied INTEGER NOT NULL DEFAULT 0 CHECK (is_occupied IN (0, 1))
     );
 
     CREATE TABLE IF NOT EXISTS Tickets (
@@ -38,19 +38,25 @@ def init_db(total_slots: int = TOTAL_SLOTS) -> None:
         slot_id INTEGER NOT NULL,
         entry_time TEXT NOT NULL,
         exit_time TEXT,
-        fee REAL,
-        FOREIGN KEY (vehicle_id) REFERENCES Vehicles(id),
-        FOREIGN KEY (slot_id) REFERENCES ParkingSlots(id)
+        fee REAL CHECK (fee IS NULL OR fee >= 0),
+        FOREIGN KEY (vehicle_id) REFERENCES Vehicles(id) ON DELETE RESTRICT,
+        FOREIGN KEY (slot_id) REFERENCES ParkingSlots(id) ON DELETE RESTRICT
     );
 
     CREATE TABLE IF NOT EXISTS Payments (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         ticket_id INTEGER NOT NULL,
-        amount REAL NOT NULL,
-        method TEXT,
+        amount REAL NOT NULL CHECK (amount > 0),
+        method TEXT NOT NULL,
         paid_at TEXT NOT NULL,
-        FOREIGN KEY (ticket_id) REFERENCES Tickets(id)
+        FOREIGN KEY (ticket_id) REFERENCES Tickets(id) ON DELETE RESTRICT
     );
+
+    CREATE UNIQUE INDEX IF NOT EXISTS idx_tickets_active_vehicle
+        ON Tickets(vehicle_id) WHERE exit_time IS NULL;
+
+    CREATE UNIQUE INDEX IF NOT EXISTS idx_tickets_active_slot
+        ON Tickets(slot_id) WHERE exit_time IS NULL;
     """
 
     with get_connection() as conn:
