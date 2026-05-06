@@ -4,7 +4,7 @@ import math
 import sqlite3
 from typing import List
 from fastapi import FastAPI, HTTPException
-
+from fastapi.middleware.cors import CORSMiddleware
 from database import get_connection, init_db
 from models import (
     ActiveTicketResponse,
@@ -13,7 +13,6 @@ from models import (
     EntryResponse,
     ExitRequest,
     ExitResponse,
-    PLATE_PATTERN,
     PaymentRequest,
     PaymentResponse,
     SlotStatusResponse,
@@ -21,6 +20,18 @@ from models import (
 )
 
 app = FastAPI(title="Smart Parking Backend")
+
+# Add CORS middleware to allow frontend access (restrict to local dev origins)
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=[
+        "http://localhost:5173",
+        "http://127.0.0.1:5173",
+    ],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
 
 HOURLY_RATE = 10.0
 
@@ -33,11 +44,14 @@ def now_iso() -> str:
 
 
 def normalize_plate_input(raw_plate: str) -> str:
-    plate = raw_plate.strip().upper()
-    if not plate or not PLATE_PATTERN.fullmatch(plate):
+    plate = raw_plate.strip()
+
+    if not plate:
         raise HTTPException(
-            status_code=400, detail="Plate must be 3-12 chars (A-Z, 0-9, -)"
+            status_code=400,
+            detail="Plate required"
         )
+
     return plate
 
 

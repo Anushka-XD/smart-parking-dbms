@@ -3,9 +3,6 @@ from typing import Optional
 
 from pydantic import BaseModel, Field, validator
 
-PLATE_PATTERN = re.compile(r"^[A-Z0-9-]{3,12}$")
-PHONE_ALLOWED_PATTERN = re.compile(r"^[0-9+()\- ]+$")
-
 
 class EntryRequest(BaseModel):
     plate: str
@@ -14,11 +11,10 @@ class EntryRequest(BaseModel):
 
     @validator("plate")
     def normalize_plate(cls, value: str) -> str:
-        plate = value.strip().upper()
+        # New behavior: accept any non-empty trimmed string for plate.
+        plate = value.strip()
         if not plate:
             raise ValueError("Plate is required")
-        if not PLATE_PATTERN.fullmatch(plate):
-            raise ValueError("Plate must be 3-12 chars (A-Z, 0-9, -)")
         return plate
 
     @validator("phone")
@@ -28,11 +24,12 @@ class EntryRequest(BaseModel):
         phone = value.strip()
         if not phone:
             return None
-        if not PHONE_ALLOWED_PATTERN.fullmatch(phone):
-            raise ValueError("Phone contains invalid characters")
-        digits = re.sub(r"\D", "", phone)
-        if len(digits) < 7 or len(digits) > 15:
-            raise ValueError("Phone must have 7-15 digits")
+
+        # Allow optional leading + followed by digits only. No spaces, hyphens or letters.
+        if not re.fullmatch(r"\+?\d+", phone):
+            raise ValueError("Phone must contain only digits with optional leading +")
+
+        # Unlimited length allowed per new requirements.
         return phone
 
 
